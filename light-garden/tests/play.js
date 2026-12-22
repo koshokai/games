@@ -1,37 +1,41 @@
-// 用真实点击通关全部 6 关和 3 片无尽花园；另测拖动、提示、三种语言。用法：node tests/play.js [截图目录]
+// 用法：node tests/play.js [截图目录]    全部 72 关用引擎验证；每章挑关、无尽模式、拖动、提示、三种语言用真实点击验证
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const E = require('../engine.js'), LEVELS = require('../levels.js'), dir = process.argv[2], root = path.join(__dirname, '..');
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }; let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log(c ? '  ok  ' : ' FAIL ', m); };
 (async () => {
-  let bad = 0; const ok = (c, m) => { console.log(c ? '  ok  ' : ' FAIL ', m); if (!c) bad++; };
-  LEVELS.forEach((l, i) => { const a = l.solution.map(s => s * 22.5); ok(E.trace(l, a).solved && !E.trace(l).solved, `第 ${i + 1} 关有解且开局未解（解 ${E.solve(l).length} 个，最少 ${l.taps} 下）`); });
-  const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'text/plain' }); r.end(b); }); }).listen(0);
-  const url = 'http://localhost:' + srv.address().port, br = await chromium.launch(), errs = [];
-  const open = async o => { const c = await br.newContext(o), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(url); await p.waitForTimeout(900); return p; };
-  const get = p => p.evaluate(() => { const s = __LG.get(); return s; });
-  const shot = async (p, n) => { if (dir) await p.screenshot({ path: path.join(dir, n + '.png') }); };
+  const wrong = LEVELS.flatMap((l, i) => { const a = l.solution.map(s => s * E.STEP), n = E.solve(l).length; return E.trace(l, a).solved && !E.trace(l).solved && n === l.solutions && n <= 3 ? [] : [i + 1]; });
+  ok(LEVELS.length === 72 && !wrong.length, `${LEVELS.length} 关全部有解、开局未解 ${wrong}`);
+  ok(new Set(LEVELS.map(l => JSON.stringify(l.items))).size === 72, '没有重复的关');
+  [null, 'V', 'F', null, 'T', 'N'].forEach((t, c) => t && ok(LEVELS.slice(c * 12, c * 12 + 12).every(l => l.items.some(i => i.t === t)), `第 ${c + 1} 章每关都用到新机关`)); ok(LEVELS.slice(36, 48).every(l => l.items.some(i => i.g)), '第 4 章每关都有藤蔓');
+  const srv = http.createServer((q, r) => { let f = path.join(root, q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'text/plain' }); r.end(b); }); }).listen(0);
+  const url = 'http://localhost:' + srv.address().port + '/', br = await chromium.launch(), errs = [];
+  const open = async (o, q = '?fx=0') => { const p = await (await br.newContext(o)).newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('requestfailed', r => errs.push(r.url())); p.on('response', r => { if (r.status() >= 400 && !/favicon/.test(r.url())) errs.push(r.url()); }); await p.goto(url + q); await p.waitForTimeout(500); return p; };
+  const get = p => p.evaluate(() => __LG.get()), shot = async (p, n) => { if (dir) await p.screenshot({ path: path.join(dir, n + '.png') }); }, phone = { ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'ja-JP' };
   const solve = async (p, tag) => {
-    await p.waitForTimeout(1500); await shot(p, tag + '-a'); const s = await get(p);
-    for (const m of s.mirrors) { const n = Math.round((((m.good - m.cur) % 180) + 180) % 180 / 22.5); for (let k = 0; k < n; k++) { if ((await get(p)).won) break; await p.touchscreen.tap(m.x, m.y); await p.waitForTimeout(40); } }
-    await p.waitForSelector('#next:not([hidden])', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500); await shot(p, tag + '-b'); const e = await get(p); ok(e.won, tag + ' 点击通关'); return e;
+    await p.waitForTimeout(400); const s = await get(p), seen = {};
+    for (const m of s.mirrors) { if (seen[m.g]) continue; seen[m.g] = 1; const n = Math.round((((m.good - m.cur) % 180) + 180) % 180 / 22.5); for (let k = 0; k < n; k++) { if ((await get(p)).won) break; await p.touchscreen.tap(m.x, m.y); await p.waitForTimeout(20); } }
+    await p.waitForSelector('#next:not([hidden])', { timeout: 15000 }).catch(() => {}); const e = await get(p); ok(e.won, tag + ' 点击通关'); return e;
   };
-  const phone = { ...devices['iPhone 13'], locale: 'zh-CN' };
-  // 四组互不依赖，同时跑
+  const run = list => (async () => { const p = await open(phone); for (const i of list) { await p.evaluate(k => __LG.load(k), i); await solve(p, `第 ${Math.floor(i / 12) + 1} 章 ${i % 12 + 1}`); } })();
   await Promise.all([
-    (async () => {
-      const p = await open(phone); await shot(p, 'title'); await p.tap('#start');
-      for (let i = 0; i < 6; i++) { await solve(p, 'L' + (i + 1)); await p.tap('#next'); }
-      await p.waitForTimeout(400); ok((await get(p)).endless, '最后一关之后进入无尽模式'); await p.tap('#bMenu'); await p.waitForTimeout(300); await shot(p, 'menu'); await p.reload(); await p.waitForTimeout(500); ok((await get(p)).done === 6, '进度已保存');
+    (async () => {   // 从头玩：章节卡、下一关、存档、旧存档迁移
+      const p = await open(phone); await p.tap('#start'); await p.waitForTimeout(300); ok(await p.isVisible('#card'), '首次进入一章显示章节卡'); await p.tap('#card');
+      const e = await solve(p, '第 1 关'); ok(e.clear[0] === 2 && e.moves === e.taps, '最少步数得到金瓣'); await p.tap('#next'); await p.waitForTimeout(200); ok((await get(p)).idx === 1, '进入第 2 关');
+      await p.reload(); await p.waitForTimeout(300); ok((await get(p)).cleared === 1, '进度已保存'); await p.evaluate(() => localStorage.setItem('light-garden-v1', '{"done":6,"endless":3}')); await p.reload(); await p.waitForTimeout(300); ok((await get(p)).cleared === 6, '小样的旧进度能接上');
+      await p.tap('#tMap'); await p.waitForTimeout(900); ok(await p.locator('.petal.got').count() === 6 && await p.locator('.petal.shut').count() === 3, '选关：6 开 3 锁'); await p.locator('.petal').nth(6).click(); await p.waitForTimeout(200); ok((await get(p)).idx === 6, '点花瓣进关');
+      await p.evaluate(() => { localStorage.setItem('light-garden-v1', JSON.stringify({ clear: Object.fromEntries([...Array(71)].map((_, i) => [i, 1])) })); }); await p.reload(); await p.waitForTimeout(300); await p.tap('#start'); await solve(p, '最后一关'); await p.tap('#next'); await p.waitForTimeout(200); ok((await get(p)).endless, '全部通关后进入无尽模式');
     })(),
-    (async () => { const p = await open(phone); await p.tap('#start'); for (const n of [1, 5, 9]) { await p.evaluate(k => __LG.load(k, true), n); await solve(p, 'E' + n); } })(),
+    run([11, 12, 23, 24]), run([35, 36, 47, 48]), run([59, 60, 66]),
+    (async () => { const p = await open(phone); for (const n of [1, 6, 7, 8, 9, 10]) { const ms = await p.evaluate(k => { const t = performance.now(); __LG.load(k, true); return performance.now() - t; }, n); ok(ms < 1500, `无尽 ${n} 生成 ${ms | 0} 毫秒`); await solve(p, '无尽 ' + n); } })(),
     (async () => {
-  const d = await open({ viewport: { width: 1280, height: 800 }, locale: 'en-US' }); await d.click('#start'); await d.waitForTimeout(1600);
-  let s = await get(d), m = s.mirrors[0], r = s.cell * .4; const rad = q => q * Math.PI / 180; await d.mouse.move(m.x + r, m.y); await d.mouse.down(); await d.mouse.move(m.x + r * Math.cos(.3), m.y + r * Math.sin(.3));
-  let turn = (((m.good - m.cur) % 180) + 180) % 180; for (let q = 0; q <= 40; q++) await d.mouse.move(m.x + r * Math.cos(.3 + rad(turn * q / 40)), m.y + r * Math.sin(.3 + rad(turn * q / 40)));
-  await d.mouse.up(); await d.waitForTimeout(2600); ok((await get(d)).won, '电脑上拖动镜子通关'); await shot(d, 'desktop');
-  await d.evaluate(() => __LG.load(4)); await d.waitForTimeout(1500); await shot(d, 'desktop5'); for (let i = 0; i < 4; i++) { await d.click('#bHint'); await d.waitForTimeout(400); } await d.waitForTimeout(1500); ok((await get(d)).won, '只用提示也能过关');
+      const d = await open({ viewport: { width: 1280, height: 800 }, locale: 'en-US' }, ''); ok((await get(d)).fx, '着色器可用'); await d.waitForTimeout(1500); await shot(d, 'desktop-title'); await d.goto(url + '?fx=0'); await d.waitForTimeout(400); await d.click('#start'); await d.click('#card'); await d.waitForTimeout(1200);
+      const s = await get(d), m = s.mirrors[0], r = s.cell * .4, turn = (((m.good - m.cur) % 180) + 180) % 180; await d.mouse.move(m.x + r, m.y); await d.mouse.down(); for (let q = 0; q <= 25; q++) { const a = .3 + turn * q / 25 * Math.PI / 180; await d.mouse.move(m.x + r * Math.cos(a), m.y + r * Math.sin(a)); }
+      await d.mouse.up(); await d.waitForSelector('#next:not([hidden])', { timeout: 15000 }).catch(() => {}); ok((await get(d)).won, '电脑上拖动镜子通关');
+      await d.evaluate(() => __LG.load(64)); for (let i = 0; i < 6; i++) { await d.evaluate(() => { if (!__LG.get().won) document.getElementById('bHint').click(); }); await d.waitForTimeout(150); } await d.waitForSelector('#next:not([hidden])', { timeout: 15000 }).catch(() => {}); const e = await get(d); ok(e.won && e.clear[64] === 1, '只用提示能过关，但没有金瓣');
+      await d.click('#bMenu'); await d.waitForTimeout(900); await shot(d, 'desktop-map');
     })(),
     (async () => {
-  const j = await open({ viewport: { width: 360, height: 640 }, locale: 'ja-JP' }); ok(await j.textContent('#tTitle') === '光の庭', '日文'); await j.click('#start'); await j.evaluate(() => __LG.load(3)); await j.waitForTimeout(1500); await shot(j, 'ja'); ok(await j.evaluate(() => document.documentElement.scrollWidth <= 360), '小屏不溢出');
+      for (const [loc, w, h, title] of [['ja-JP', 360, 640, '光の庭'], ['zh-CN', 390, 844, '光の庭'], ['en-US', 360, 640, 'Light Garden'], ['fr-FR', 768, 1024, '光の庭']]) { const p = await open({ viewport: { width: w, height: h }, locale: loc }); ok(await p.textContent('#tTitle') === title, loc + ' 默认语言'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' 宽不溢出'); await shot(p, 'size-' + loc); await p.click('#tMap'); await p.waitForTimeout(700); ok(await p.evaluate(() => [...document.querySelectorAll('#map>*')].every(e => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; })), loc + ' 选关页放得下'); await shot(p, 'map-' + loc); }
     })()
   ]);
   ok(!errs.length, '无页面错误 ' + errs.join(' | ')); await br.close(); srv.close(); console.log(bad ? bad + ' 项失败' : '全部通过'); process.exit(bad ? 1 : 0);

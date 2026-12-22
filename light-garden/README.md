@@ -1,8 +1,17 @@
-# 光的花园 / Light Garden / 光の庭
+# 光の庭 / Light Garden / 光的花园
 
-转动镜子，把光引到每一朵花上。画面、关卡和声音全部由代码生成，没有图片或音频素材（只从 Google Fonts 加载字体）。
+转动镜子，把光引到每一朵花上。6 章 72 关加无尽模式，日语为主，另有英语和中文。画面、关卡、声音全部由代码生成；字体随游戏打包（OFL 许可），运行时不联网。
 
-- `engine.js` 光线追踪、穷举求解、关卡生成器（浏览器与 Node 共用）
-- `levels.js` 固定下来的 6 关
-- `game.js` 画面、操作、声音、中英日文字
-- 测试：`node tests/play.js [截图目录]`，用真实点击通关全部关卡
+| 文件 | 作用 |
+|---|---|
+| `text.js` | 全部文字（改完运行 `tools/fonts.sh`） |
+| `engine.js` | 光线追踪、穷举求解、关卡生成 |
+| `levels.js` | 固定下来的 72 关，由 `tools/bake.js` 生成 |
+| `fx.js` | 背景着色器 |
+| `game.js` `style.css` | 画面、操作、界面、声音 |
+| `mobile/` | iOS / Android 工程（Capacitor，需要 Node 24） |
+| `store/` | 商店文案、图标、截图、隐私政策 |
+
+- 测试：`node tests/play.js [截图目录]`
+- 安装包：推送后由 `.github/workflows/light-garden.yml` 自动构建；签名密钥只放在仓库的 Secrets 里（`LG_KEYSTORE_BASE64`、`LG_STORE_PASSWORD`、`LG_KEY_ALIAS`、`LG_KEY_PASSWORD`）
+- `mobile/capacitor.config.json` 里的应用编号首次提交商店后就不能再改

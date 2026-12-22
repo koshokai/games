@@ -1,0 +1,49 @@
+name: light-garden
+on:
+  push:
+    paths: ['light-garden/**', '.github/workflows/light-garden.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: light-garden/mobile
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci && node build-web.js && npx cap sync android
+      - name: Signing key (only when the secrets are set)
+        env:
+          KEY: ${{ secrets.LG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEY" ]; then echo "$KEY" | base64 -d > "$RUNNER_TEMP/lg.jks"; echo "LG_KEYSTORE=$RUNNER_TEMP/lg.jks" >> "$GITHUB_ENV"; fi
+      - name: Build
+        env:
+          LG_STORE_PASSWORD: ${{ secrets.LG_STORE_PASSWORD }}
+          LG_KEY_ALIAS: ${{ secrets.LG_KEY_ALIAS }}
+          LG_KEY_PASSWORD: ${{ secrets.LG_KEY_PASSWORD }}
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            light-garden/mobile/android/app/build/outputs/apk/debug/*.apk
+            light-garden/mobile/android/app/build/outputs/bundle/release/*.aab
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && node build-web.js && npx cap sync ios
+      - name: Build for the simulator (no signing)
+        run: cd ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
+        shell: bash

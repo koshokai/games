@@ -1,0 +1,8 @@
+{
+  "appId": "com.koshokai.hikarinoniwa",
+  "appName": "光の庭",
+  "webDir": "www",
+  "backgroundColor": "#04191b",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

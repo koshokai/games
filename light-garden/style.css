@@ -1,0 +1,75 @@
+:root{color-scheme:dark;--ink:#f1f8ee;--soft:#b9d3c8;--gold:#ffe6a0;--serif:"LG Mincho","Hiragino Mincho ProN","Yu Mincho",serif;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+:root:lang(zh){--serif:"LG Song","Songti SC","Noto Serif CJK SC",serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#0d3b40,#03110f);color:var(--ink);font:16px/1.6 var(--serif);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}#c{touch-action:none;transition:opacity .5s,filter .5s}
+.mapping #c{opacity:0}.mapping #next,.mapping #win{display:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,.petal:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2,p{margin:0;font-weight:400}
+
+.bar{position:fixed;left:0;right:0;margin:auto;max-width:600px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;opacity:0;transition:opacity .6s}
+.playing .bar{opacity:1}.playing .bar button{pointer-events:auto}.mapping .bar{opacity:0}.mapping .bar button{pointer-events:none}
+#top{top:calc(12px + var(--st))}#bottom{bottom:calc(16px + var(--sb))}
+.icon{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 22%,#ffffff2b,#ffffff08 60%);box-shadow:inset 0 0 0 1px #ffffff33,0 0 22px #0006;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);transition:transform .18s,box-shadow .25s}
+.icon:active{transform:scale(.88)}.icon:hover{box-shadow:inset 0 0 0 1px #ffe6a0cc,0 0 26px #ffe6a044}.icon:disabled{opacity:.25;cursor:default}
+.icon svg{width:23px;height:23px;fill:none;stroke:var(--ink);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#head{text-align:center;line-height:1.35}#name{font-size:20px;letter-spacing:.06em;text-shadow:0 0 18px #ffe6a088}#moves:empty{display:none}#moves{font-size:14px;color:var(--soft);min-height:19px;font-variant-numeric:tabular-nums}
+#say{flex:1;text-align:center;font-size:15px;padding:0 10px;line-height:1.5;min-height:46px;display:grid;place-items:center;text-wrap:balance;word-break:auto-phrase;text-shadow:0 1px 8px #001614}
+
+/* 灯：主按钮像一盏点亮的灯，有光扫过 */
+.lamp{position:relative;overflow:hidden;min-width:190px;padding:13px 34px;border-radius:99px;font-size:19px;font-weight:700;letter-spacing:.08em;color:#1a2f22;background:linear-gradient(#fffbe9,#ffdf94);box-shadow:0 0 0 1px #fff8,0 0 30px #ffe08a88,0 0 90px #ffd77a55;white-space:nowrap;transition:transform .16s}
+.lamp:active{transform:scale(.96)}
+.lamp::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffffd9 50%,transparent 65%);transform:translateX(-110%);animation:sweep 3.8s 1s infinite}
+@keyframes sweep{35%,100%{transform:translateX(110%)}}
+#next{position:fixed;left:0;right:0;margin:auto;width:max-content;bottom:calc(18px + var(--sb));animation:rise .6s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.8)}}
+.won #say{transform:translateY(-62px);color:var(--gold)}.won #bHint,.won #bReset{opacity:.0;pointer-events:none!important}
+
+/* 过关大字：光从左到右把字点亮 */
+#win{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;visibility:hidden;font-weight:700;font-size:min(34vw,24vh);line-height:1;letter-spacing:.06em}
+#win:lang(en),:lang(en) #win{font-size:min(23vw,20vh);letter-spacing:.02em}
+#win.go{visibility:visible;color:transparent;background:linear-gradient(100deg,#fff0 30%,#fff 44%,#ffe6a0 50%,#fff 56%,#fff0 70%) 130% 0/300% 100%;-webkit-background-clip:text;background-clip:text;animation:light 1.7s .12s cubic-bezier(.4,0,.3,1) both}
+#win.gold{background-image:linear-gradient(100deg,#ffb84700 26%,#fff2c0 42%,#ffc24d 50%,#fff2c0 58%,#ffb84700 74%)}
+@keyframes light{0%{background-position:130% 0;transform:scale(.92)}100%{background-position:-30% 0;transform:scale(1.06)}}
+
+/* 封面：竖排大字 */
+#title{position:fixed;inset:0;transition:opacity .7s,transform .9s,visibility 0s .9s}
+.playing #title{opacity:0;transform:scale(1.12);pointer-events:none;visibility:hidden}.mapping #title{opacity:0;pointer-events:none;visibility:hidden}
+#cover{position:absolute;top:calc(8vh + var(--st));right:max(6vw,calc(50% - 300px));display:flex;flex-direction:row-reverse;align-items:flex-start;gap:14px}
+#cover h1,#cover p{writing-mode:vertical-rl}
+h1{font-size:min(25vw,17vh);line-height:1;letter-spacing:.04em;color:#fffdf0;text-shadow:0 0 14px #fff6,0 0 60px #ffdf8a99,0 0 140px #9fffe066;animation:ink 1.8s both}
+#cover p{font-size:17px;line-height:1.9;letter-spacing:.22em;padding-top:.6em;text-shadow:0 1px 10px #001614;animation:ink 1.8s .5s both}#cover p span{display:block}
+@keyframes ink{from{opacity:0;filter:blur(16px) brightness(3)}}
+:lang(en) #cover{flex-direction:column;align-items:flex-end;text-align:right;max-width:62vw}:lang(en) #cover h1,:lang(en) #cover p{writing-mode:horizontal-tb}:lang(en) h1{font-size:min(17.5vw,96px);line-height:.98;letter-spacing:-.01em}:lang(en) #cover p{letter-spacing:.02em;line-height:1.5}
+:lang(zh) h1{font-size:min(21vw,14vh)}
+#enter{position:absolute;left:0;right:0;bottom:calc(3.5vh + var(--sb));display:flex;flex-direction:column;align-items:center;gap:4px}
+.plain{min-height:46px;padding:0 24px;font-size:17px;letter-spacing:.08em;text-shadow:0 1px 8px #001614}
+.langs{display:flex;justify-content:center}.langs button{min-width:78px;height:44px;font-size:15px;color:var(--soft)}.langs button[aria-pressed=true]{color:var(--gold);text-shadow:0 0 14px #ffe6a0}
+[lang=ja]{font-family:"LG Mincho","Hiragino Mincho ProN",serif}[lang=zh]{font-family:"LG Song","Songti SC",serif}
+
+/* 章节卡 */
+#card{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:0 30px;background:radial-gradient(ellipse 90% 46% at 50% 50%,#000d10e0,#000d1000)}
+#card.go{animation:pass 3.4s both}#card b{font-size:min(38vw,26vh);line-height:1;font-weight:700;color:#fffbe8;text-shadow:0 0 50px #ffdf8a,0 0 130px #9fffe088;animation:ink 1s both}#card h2{font-size:32px;letter-spacing:.14em}#card p{color:var(--soft);font-size:17px;text-wrap:balance;word-break:auto-phrase}
+@keyframes pass{0%{opacity:0}12%,84%{opacity:1}100%{opacity:0}}
+
+/* 选关：十二瓣的花 */
+#map{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(1.8vh,16px);padding:calc(12px + var(--st)) 14px calc(12px + var(--sb));touch-action:none}
+#mHead{display:flex;align-items:center;justify-content:space-between;width:min(100%,440px)}#mHead div{text-align:center;min-height:86px;display:flex;flex-direction:column;justify-content:center;padding:0 6px}
+#mName{font-size:29px;letter-spacing:.1em;line-height:1.3;text-shadow:0 0 24px #ffe6a077}#mIntro{font-size:15px;color:var(--soft);line-height:1.45;text-wrap:balance;word-break:auto-phrase}
+#wheel{width:min(94vw,54vh,470px);height:auto;overflow:visible;font-family:var(--serif)}
+.petal{cursor:pointer;animation:bloom .7s var(--d) cubic-bezier(.2,1.5,.4,1) both;transform-origin:0 0;outline-offset:-4px}
+@keyframes bloom{from{transform:scale(.2) rotate(-40deg);opacity:0}}
+.petal path{fill:#ffffff10;stroke:#e6fff488;stroke-width:1.2;transition:fill .25s,transform .25s;transform-origin:0 -66px}.petal .vein{stroke:#ffffff44;fill:none}
+.petal text{fill:var(--ink);font-size:21px;pointer-events:none}.petal:hover path{fill:#ffffff30}.petal:active path{transform:scale(.94)}
+.petal.got path:first-child{fill:var(--c);fill-opacity:.82;stroke:#fff;filter:drop-shadow(0 0 9px var(--c))}.petal.got text{fill:#10231f;font-weight:700}
+.petal.gold path:first-child{stroke:#ffe9a6;stroke-width:3}.star{fill:#fffbe0;filter:drop-shadow(0 0 5px #ffd86b)}
+.petal.now path:first-child{stroke:var(--gold);stroke-width:2.2;animation:call 1.8s infinite alternate}@keyframes call{to{fill:#ffe6a066;filter:drop-shadow(0 0 12px #ffe6a0)}}
+.petal.shut{opacity:.34;cursor:default;pointer-events:none}
+.core{fill:#00121466;stroke:#ffe6a088;stroke-width:1}.big{font-size:50px;font-weight:700;fill:#fffbe8}.small{font-size:15px;fill:var(--soft)}
+#opts{display:flex;gap:10px}.tog{min-height:44px;padding:0 18px;border-radius:99px;font-size:15px;color:var(--soft);box-shadow:inset 0 0 0 1px #ffffff2e}.tog[aria-pressed=true]{color:var(--gold);box-shadow:inset 0 0 0 1px #ffe6a0aa}
+@media (max-height:700px){#mHead div{min-height:66px}#mName{font-size:24px}#map{gap:6px}.lamp{padding:10px 30px;font-size:17px}}
+#map>*{flex:none}
+@media (min-width:900px){#wheel{width:min(50vh,520px)}:lang(en) #cover{right:auto;left:calc(50% + 150px);max-width:480px;align-items:flex-start;text-align:left}}
+@media (prefers-reduced-motion:reduce){*,*::after{animation-duration:.01s!important;animation-delay:0s!important}.lamp::after{display:none}#card.go{animation:none}#win.go{color:#fffbe8;animation:none;background:none}}
