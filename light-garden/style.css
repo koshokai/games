@@ -37,7 +37,7 @@ h1,h2,p{margin:0;font-weight:400}
 /* 封面：竖排大字 */
 #title{position:fixed;inset:0;transition:opacity .7s,transform .9s,visibility 0s .9s}
 .playing #title{opacity:0;transform:scale(1.12);pointer-events:none;visibility:hidden}.mapping #title{opacity:0;pointer-events:none;visibility:hidden}
-#cover{position:absolute;top:calc(8vh + var(--st));right:max(6vw,calc(50% - 300px));display:flex;flex-direction:row-reverse;align-items:flex-start;gap:14px}
+#cover{position:absolute;top:calc(8vh + var(--st));right:max(6vw,calc(50% - 420px));display:flex;flex-direction:row-reverse;align-items:flex-start;gap:14px}
 #cover h1,#cover p{writing-mode:vertical-rl}
 h1{font-size:min(25vw,17vh);line-height:1;letter-spacing:.04em;color:#fffdf0;text-shadow:0 0 14px #fff6,0 0 60px #ffdf8a99,0 0 140px #9fffe066;animation:ink 1.8s both}
 #cover p{font-size:17px;line-height:1.9;letter-spacing:.22em;padding-top:.6em;text-shadow:0 1px 10px #001614;animation:ink 1.8s .5s both}#cover p span{display:block}
