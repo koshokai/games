@@ -143,29 +143,36 @@ const flip = d => { const p = Math.min(CHAPTERS - 1, Math.max(0, page + d)); if 
 $('bPrev').onclick = () => flip(-1); $('bFwd').onclick = () => flip(1);
 $('map').addEventListener('pointerdown', e => { sx = e.clientX; }); $('map').addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 60) flip(e.clientX < sx ? 1 : -1); sx = null; });
 
-/* ---------- 操作：点一下转一档，按住可以拖着转 ---------- */
-const mirrorAt = (x, y) => { let best = null, d = cell * .62; for (const m of mirrors) { const q = Math.hypot(x - X(m.x), y - Y(m.y)); if (q < d) { d = q; best = m; } } return best; };
+/* ---------- 操作：点一下转一格；按住往外拖，镜子就朝向手指，一格一格卡住 ---------- */
+const mirrorAt = (x, y) => { let best = null, d = Math.max(cell * .72, 40); for (const m of mirrors) { const q = Math.hypot(x - X(m.x), y - Y(m.y)); if (q < d) { d = q; best = m; } } return best; };
 const spin = (m, d) => m.kin.forEach(q => { q.target += d; });
 function turned(m, n) { moves += n; count(); m.kin.forEach(q => { q.pop = 1; }); note(tone(m) + 12 * (mirrors.indexOf(m) % 2), .07, .9); if (m.g) note(tone(m) + 7, .04, 1.1, 'sine', .05); buzz(); }
 cv.addEventListener('pointerdown', e => {
-  wakeAudio(); if (!playing || won || drag) return; const m = mirrorAt(e.clientX, e.clientY); if (!m) return;
+  wakeAudio(); if (drag && (e.isPrimary || e.pointerId === drag.id)) release({ type: 'pointercancel', pointerId: drag.id });   // 系统吞掉了上一次抬手
+  if (!playing || won || drag) return; const m = mirrorAt(e.clientX, e.clientY); if (!m) return;
   e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-  drag = { m, id: e.pointerId, x: e.clientX, y: e.clientY, a: null, from: m.target, last: Math.round(m.target / STEP) };
+  drag = { m, id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, aim: false, far: 0, t: performance.now(), from: m.target };
 });
 cv.addEventListener('pointermove', e => {
   if (!drag) { cv.style.cursor = playing && !won && mirrorAt(e.clientX, e.clientY) ? 'grab' : 'default'; return; }
-  if (e.pointerId !== drag.id) return; const m = drag.m, a = Math.atan2(e.clientY - Y(m.y), e.clientX - X(m.x)) / RAD;
-  if (drag.a === null) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 9) drag.a = a; return; }
-  if (Math.hypot(e.clientX - X(m.x), e.clientY - Y(m.y)) < cell * .16) { drag.a = a; return; }   // 离轴心太近时角度不可信
-  spin(m, ((a - drag.a + 540) % 360) - 180); drag.a = a; const s = Math.round(m.target / STEP); if (s !== drag.last) { drag.last = s; note(tone(m) + 12, .025, .35); }
+  if (e.pointerId !== drag.id) return; const m = drag.m, dx = e.clientX - X(m.x), dy = e.clientY - Y(m.y), r = Math.hypot(dx, dy); drag.px = e.clientX; drag.py = e.clientY;
+  drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); if (!drag.aim && drag.far >= 16 && r > cell * .32) drag.aim = true;
+  if (!drag.aim || r < cell * .26) return;   // 离轴心太近时方向不可信，保持原来那一格
+  const off = (((Math.atan2(dy, dx) / RAD - m.target + 90) % 180) + 180) % 180 - 90;   // 镜子转半圈是一样的，取近的一边
+  if (Math.abs(off) > STEP * .5 + 4) { spin(m, Math.round(off / STEP) * STEP); m.kin.forEach(q => { q.pop = Math.max(q.pop, .5); }); note(tone(m) + 12, .035, .35); buzz(); }   // 多过 4 度才换格，手抖不会来回跳
 });
 const release = e => {
-  if (!drag || e.pointerId !== drag.id) return; const m = drag.m;
-  if (drag.a === null) { if (e.type === 'pointerup') { spin(m, STEP); turned(m, 1); } }
-  else { spin(m, Math.round(m.target / STEP) * STEP - m.target); const n = Math.abs(Math.round((m.target - drag.from) / STEP)) % 8; if (n) turned(m, Math.min(n, 8 - n)); }
-  drag = null;
+  if (!drag || e.pointerId !== drag.id) return; const { m, from, far, aim, t } = drag, up = e.type === 'pointerup', quick = performance.now() - t < 220 && far < 30; drag = null;
+  if (up && (!aim || quick)) { spin(m, from - m.target + STEP); turned(m, 1); return; }   // 点得再歪也算点
+  const n = Math.abs(Math.round((m.target - from) / STEP)) % 8; if (n) turned(m, Math.min(n, 8 - n));
 };
-cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, release));
+function dial() {   // 按住时在手指外面亮出刻度盘，手挡不住
+  if (!drag) return; const m = drag.m, x = X(m.x), y = Y(m.y), R = cell * 1.12, a = m.show * RAD; g.save(); g.translate(x, y); g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,243,201,.28)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
+  for (let i = 0; i < 16; i++) { const q = i * STEP * RAD, on = Math.abs(Math.cos(q - m.target * RAD)) > .985, k = on ? .13 : .05; g.strokeStyle = on ? '#fff3c9' : 'rgba(224,246,236,.6)'; g.lineWidth = on ? 4 : 1.6; g.beginPath(); g.moveTo(Math.cos(q) * R * (1 - k), Math.sin(q) * R * (1 - k)); g.lineTo(Math.cos(q) * R * (1 + k), Math.sin(q) * R * (1 + k)); g.stroke(); }
+  g.strokeStyle = 'rgba(255,243,201,.5)'; g.lineWidth = 1.4; g.setLineDash([2, 6]); g.beginPath(); for (const d of [-1, 1]) { g.moveTo(Math.cos(a) * cell * .46 * d, Math.sin(a) * cell * .46 * d); g.lineTo(Math.cos(a) * R * .85 * d, Math.sin(a) * R * .85 * d); } g.stroke(); g.restore();
+}
 function begin() { wakeAudio(); if (playing) return; playing = true; document.body.classList.add('playing'); note(0, .1, 2.4); note(7, .08, 2.6, 'sine', .15); note(12, .08, 3, 'sine', .3); }
 $('start').onclick = () => { begin(); const i = nextUp(); i < 0 ? load(save.endless, true) : load(i); };
 $('tMap').onclick = () => { wakeAudio(); openMap(); }; $('bMenu').onclick = openMap; $('bClose').onclick = closeMap;
@@ -312,6 +319,7 @@ function draw() {
   if (save.marks && playing) state.view.forEach(s => { const L = Math.hypot(s.x2 - s.x1, s.y2 - s.y1), u = .5 / L; if (s.c !== 7 && L > .9) pips(s.c, X(s.x1 + (s.x2 - s.x1) * u), Y(s.y1 + (s.y2 - s.y1) * u), cell * .06); });
   g.globalCompositeOperation = 'lighter'; state.view.forEach(s => { const h = items[s.end]; if (h && !'BNF'.includes(h.t)) dot(g, X(s.x2), Y(s.y2), cell * .22, mixc(HUE[s.c], WHITE, .6), .85); });
   sparks.forEach(p => { g.strokeStyle = rgba(mixc(p.col, WHITE, .35), p.life); g.lineWidth = p.s * (.4 + p.life * .6) * 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); g.stroke(); });
+  dial();
   // 第一关的无字引导：镜子外圈一圈圈荡开
   if (playing && !endless && idx === 0 && !moves && T > items[0].born + 1.6) { const m = mirrors[0], u = (T * .6) % 1; g.strokeStyle = `rgba(255,241,196,${(1 - u) * .8})`; g.lineWidth = 2; g.beginPath(); g.arc(X(m.x), Y(m.y), cell * (.42 + u * .4), 0, TAU); g.stroke(); }
 }
@@ -319,7 +327,7 @@ function draw() {
 /* ---------- 每帧 ---------- */
 function step(dt) {
   T += dt; tint = mixc(tint, TINT[$('map').hidden ? chapter : page], 1 - Math.exp(-2.2 * dt)); let still = !drag;
-  mirrors.forEach(m => { m.show += (m.target - m.show) * (1 - Math.exp(-(drag && drag.m.kin.includes(m) ? 38 : 15) * dt)); if (Math.abs(m.target - m.show) < .15) m.show = m.target; else still = false; m.pop = Math.max(0, m.pop - dt * 2.6); });
+  mirrors.forEach(m => { m.show += (m.target - m.show) * (1 - Math.exp(-(drag && drag.m.kin.includes(m) ? 34 : 22) * dt)); if (Math.abs(m.target - m.show) < .15) m.show = m.target; else still = false; m.pop = Math.max(0, m.pop - dt * 2.6); });
   if (!playing) { const u = calm ? 0 : Math.max(0, Math.sin(T * .42 - 1.2)) ** 2; mirrors.forEach((m, i) => { m.target = m.show = m.good + u * (i ? -38 : 34); }); still = u < .001; }
   state = trace(lv, mirrors.map(m => m.show)); state.segs = state.segs.map(clipOut); const ready = T > items[0].born + 1.1;
   items.forEach(b => {

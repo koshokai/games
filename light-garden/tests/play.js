@@ -29,7 +29,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
     (async () => { const p = await open(phone); for (const n of [1, 6, 7, 8, 9, 10]) { const ms = await p.evaluate(k => { const t = performance.now(); __LG.load(k, true); return performance.now() - t; }, n); ok(ms < 1500, `无尽 ${n} 生成 ${ms | 0} 毫秒`); await solve(p, '无尽 ' + n); } })(),
     (async () => {
       const d = await open({ viewport: { width: 1280, height: 800 }, locale: 'en-US' }, ''); ok((await get(d)).fx, '着色器可用'); await d.waitForTimeout(1500); await shot(d, 'desktop-title'); await d.goto(url + '?fx=0'); await d.waitForTimeout(400); await d.click('#start'); await d.click('#card'); await d.waitForTimeout(1200);
-      const s = await get(d), m = s.mirrors[0], r = s.cell * .4, turn = (((m.good - m.cur) % 180) + 180) % 180; await d.mouse.move(m.x + r, m.y); await d.mouse.down(); for (let q = 0; q <= 25; q++) { const a = .3 + turn * q / 25 * Math.PI / 180; await d.mouse.move(m.x + r * Math.cos(a), m.y + r * Math.sin(a)); }
+      const s = await get(d), m = s.mirrors[0], g = m.good * Math.PI / 180; await d.mouse.move(m.x, m.y); await d.mouse.down(); for (let q = 1; q <= 12; q++) await d.mouse.move(m.x + s.cell * 1.4 * q / 12 * Math.cos(g), m.y + s.cell * 1.4 * q / 12 * Math.sin(g)); if (dir) { await d.waitForTimeout(200); await shot(d, 'dial'); }
       await d.mouse.up(); await d.waitForSelector('#next:not([hidden])', { timeout: 15000 }).catch(() => {}); ok((await get(d)).won, '电脑上拖动镜子通关');
       await d.evaluate(() => __LG.load(64)); for (let i = 0; i < 6; i++) { await d.evaluate(() => { if (!__LG.get().won) document.getElementById('bHint').click(); }); await d.waitForTimeout(150); } await d.waitForSelector('#next:not([hidden])', { timeout: 15000 }).catch(() => {}); const e = await get(d); ok(e.won && e.clear[64] === 1, '只用提示能过关，但没有金瓣');
       await d.click('#bMenu'); await d.waitForTimeout(900); await shot(d, 'desktop-map');
@@ -38,6 +38,19 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
       for (const [loc, w, h, title] of [['ja-JP', 360, 640, '光の庭'], ['zh-CN', 390, 844, '光の庭'], ['en-US', 360, 640, 'Light Garden'], ['fr-FR', 768, 1024, '光の庭']]) { const p = await open({ viewport: { width: w, height: h }, locale: loc }); ok(await p.textContent('#tTitle') === title, loc + ' 默认语言'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' 宽不溢出'); await shot(p, 'size-' + loc); await p.click('#tMap'); await p.waitForTimeout(700); ok(await p.evaluate(() => [...document.querySelectorAll('#map>*')].every(e => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; })), loc + ' 选关页放得下'); await shot(p, 'map-' + loc); }
     })()
   ]);
+  {   // 手感：真实手指会抖、会滑、会挡住镜子
+    const p = await open(phone); await p.evaluate(() => { __LG.load(47); window.__fire = (t, x, y, id = 1) => document.getElementById('c').dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch', bubbles: true, cancelable: true })); }); await p.waitForTimeout(300);
+    const r = await p.evaluate(async () => {
+      const at = k => __LG.get().mirrors[k], C = __LG.get().cell, mod = v => ((v % 180) + 180) % 180, out = { aim: 0, shake: 0, tap: 0, lost: 0, n: 0 }, wait = t => new Promise(f => setTimeout(f, t));
+      const n = __LG.get().mirrors.length;
+      for (let k = 0; k < n; k++) for (let s = 0; s < 8; s++) { const m = at(k), a = (s * 22.5 + (s % 2 ? 180 : 0)) * Math.PI / 180, P = (R, w = 0) => [m.x + Math.cos(a + w) * R * C, m.y + Math.sin(a + w) * R * C]; out.n++;
+        __fire('pointerdown', m.x + 6, m.y - 5); for (let q = 1; q <= 8; q++) __fire('pointermove', ...P(q / 8 * 1.2)); await wait(0); if (mod(at(k).cur - s * 22.5) > .01 && mod(at(k).cur - s * 22.5) < 179.99) out.aim++;
+        const was = at(k).cur; for (let q = 0; q < 12; q++) __fire('pointermove', ...P(1.2, (q % 2 ? 1 : -1) * .2)); if (at(k).cur !== was) out.shake++; await wait(230); __fire('pointerup', ...P(1.2, .2)); if (at(k).cur !== was) out.shake++; if (__LG.get().won) return out; }
+      for (let k = 0; k < n; k++) for (const [dx, dy] of [[0, 0], [12, 0], [0, 20], [-18, 14]]) { const m = at(k); __fire('pointerdown', m.x + 14, m.y + 4); __fire('pointermove', m.x + 14 + dx, m.y + 4 + dy); __fire('pointerup', m.x + 14 + dx, m.y + 4 + dy); if (Math.abs(at(k).cur - m.cur - 22.5) > .01) out.tap++; }
+      const m = at(0); __fire('pointerdown', m.x, m.y, 5); const b = at(0).cur; __fire('pointerdown', m.x, m.y, 6); __fire('pointerup', m.x, m.y, 6); if (Math.abs(at(0).cur - b - 22.5) > .01) out.lost++; return out;
+    });
+    ok(r.n >= 24 && !r.aim, `拖向哪里镜子就朝哪里（${r.n} 次，错 ${r.aim}）`); ok(!r.shake, '手抖和抬手不会滑格 ' + r.shake); ok(!r.tap, '点歪了、点滑了也算点 ' + r.tap); ok(!r.lost, '系统吞掉抬手后仍能操作');
+  }
   {   // 刘海屏：棋盘不能压到上下按钮
     const p = await open({ viewport: { width: 393, height: 852 }, locale: 'ja-JP' }); await p.addStyleTag({ content: ':root{--st:59px;--sb:34px}' }); let hit = 0;
     for (let i = 0; i < 72; i += 5) hit += await p.evaluate(k => { __LG.load(k); const s = __LG.get(), r = s.cell * .45, a = document.getElementById('bMenu').getBoundingClientRect().bottom, b = document.getElementById('bHint').getBoundingClientRect().top; return s.mirrors.filter(m => m.y - r < a || m.y + r > b).length; }, i);
