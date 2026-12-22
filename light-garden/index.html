@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>光的花园</title>
+<meta name="claude:search" content="A calm light-bending puzzle game called 光的花园 (Light Garden). The player turns mirrors in a moonlit garden so that beams, split by a prism and mixed again, open every flower bud. Six levels and an endless mode, playable by touch or mouse, in Chinese, English and Japanese.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#04191b">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Zen+Old+Mincho:wght@400;700&display=swap");
+:root{color-scheme:dark;--ink:#e9f5ea;--soft:#a9c8bd;--serif:"Zen Old Mincho","Hiragino Mincho ProN",serif}
+:root:lang(zh){--serif:"Noto Serif SC","Songti SC","Noto Serif CJK SC",serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;font-family:var(--serif);height:100%;overflow:hidden;background:#04191b;color:var(--ink);font:16px/1.6 var(--serif);user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid #ffe9a8;outline-offset:3px}
+[hidden]{display:none!important}
+.bar{position:fixed;left:0;right:0;margin:auto;max-width:560px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;transition:opacity .6s;pointer-events:none}
+.bar button{pointer-events:auto}
+#top{top:10px}#bottom{bottom:12px}
+.icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#0c302fb8;transition:transform .15s,background .2s}
+.icon:active{transform:scale(.9)}.icon:hover{background:#17484399}
+.icon svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#name{font-size:19px;letter-spacing:.06em;text-align:center}
+#say{flex:1;text-wrap:balance;text-align:center;color:var(--soft);font-size:15px;padding:0 10px;line-height:1.45;min-height:44px;display:grid;place-items:center;transition:opacity .4s}
+#next{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);padding:11px 34px;border-radius:99px;background:#fff1c4;color:#12332c;font-weight:700;font-size:18px;box-shadow:0 0 44px #ffe9a866;animation:rise .7s both;white-space:nowrap}
+@keyframes rise{from{opacity:0;transform:translate(-50%,16px)}}
+#title,#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;transition:opacity .8s;text-align:center;padding:0 24px}
+#title{justify-content:space-between;padding-top:13vh;padding-bottom:7vh}
+#title.out{opacity:0;pointer-events:none}
+h1{margin:0;font-weight:400;font-size:clamp(46px,14vw,76px);line-height:1.1;letter-spacing:.08em;text-shadow:0 0 38px #ffedb390}
+#title p{margin:14px 0 0;color:#cfe5d9;font-size:17px}
+#start{padding:13px 46px;border-radius:99px;background:#fff1c4;color:#12332c;font-weight:700;font-size:20px;box-shadow:0 0 60px #ffe9a870}
+#langs{display:flex;gap:6px;justify-content:center;margin-top:16px}
+#langs button{min-width:64px;height:44px;color:var(--soft);font-size:15px}#langs button[aria-pressed=true]{color:#fff1c4;text-decoration:underline;text-underline-offset:6px}
+#menu{justify-content:center;background:#031415ec;gap:26px}
+#menu h2{margin:0;font-weight:400;font-size:28px}
+#grid{display:grid;grid-template-columns:repeat(3,84px);gap:16px}
+#grid button{height:84px;border-radius:50%;background:#0f3936;font-size:26px}
+#grid button.done{background:#fff1c4;color:#12332c;box-shadow:0 0 30px #ffe9a850}
+#grid button:disabled{opacity:.35;cursor:default}
+#endless{padding:12px 34px;border-radius:99px;background:#0f3936;font-size:18px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="光的花园"></canvas>
+<div class="bar" id="top" style="opacity:0">
+  <button class="icon" id="bMenu"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/><circle cx="12" cy="12" r="1.6"/></svg></button>
+  <div id="name"></div>
+  <button class="icon" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10z"/><path id="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+</div>
+<div class="bar" id="bottom" style="opacity:0">
+  <button class="icon" id="bReset"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1L5 9M5 4v5h5"/></svg></button>
+  <div id="say" aria-live="polite"></div>
+  <button class="icon" id="bHint"><svg viewBox="0 0 24 24"><path d="M9 17h6M10 20h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-.8 1.4-.8 2.5H9.300c0-1.100-.2-2-.8-2.500z"/></svg></button>
+</div>
+<button id="next" hidden></button>
+<div id="menu" hidden><h2 id="mTitle"></h2><div id="grid"></div><button id="endless"></button><button class="icon" id="bClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="title"><div><h1 id="tTitle">光的花园</h1><p id="tSub"></p></div><div><button id="start"></button><div id="langs"></div></div></div>
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
