@@ -65,7 +65,8 @@ function resize() {
   place(); paintLeaves(); if (fx) fx.resize(W, H, [.34, .5, .75][quality]);
 }
 function place() {
-  if (!lv) return; const top = playing ? 78 : H * .05, bottom = playing ? 92 : H * .2;
+  if (!lv) return; const css = (id, k) => parseFloat(getComputedStyle($(id))[k]) || 0, st = css('top', 'top') - 12, sb = css('bottom', 'bottom') - 16;   // 刘海和底部横条的高度
+  const top = st + (playing ? 78 : H * .05), bottom = sb + (playing ? 92 : H * .2);
   cell = Math.min((W - 16) / lv.w, (H - top - bottom) / lv.h, W > 700 && H > 1000 ? 136 : 104); ox = (W - cell * lv.w) / 2; oy = top + (H - top - bottom - cell * lv.h) / 2;
 }
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };

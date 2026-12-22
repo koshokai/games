@@ -38,5 +38,10 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
       for (const [loc, w, h, title] of [['ja-JP', 360, 640, '光の庭'], ['zh-CN', 390, 844, '光の庭'], ['en-US', 360, 640, 'Light Garden'], ['fr-FR', 768, 1024, '光の庭']]) { const p = await open({ viewport: { width: w, height: h }, locale: loc }); ok(await p.textContent('#tTitle') === title, loc + ' 默认语言'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), w + ' 宽不溢出'); await shot(p, 'size-' + loc); await p.click('#tMap'); await p.waitForTimeout(700); ok(await p.evaluate(() => [...document.querySelectorAll('#map>*')].every(e => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.bottom <= innerHeight + 1; })), loc + ' 选关页放得下'); await shot(p, 'map-' + loc); }
     })()
   ]);
+  {   // 刘海屏：棋盘不能压到上下按钮
+    const p = await open({ viewport: { width: 393, height: 852 }, locale: 'ja-JP' }); await p.addStyleTag({ content: ':root{--st:59px;--sb:34px}' }); let hit = 0;
+    for (let i = 0; i < 72; i += 5) hit += await p.evaluate(k => { __LG.load(k); const s = __LG.get(), r = s.cell * .45, a = document.getElementById('bMenu').getBoundingClientRect().bottom, b = document.getElementById('bHint').getBoundingClientRect().top; return s.mirrors.filter(m => m.y - r < a || m.y + r > b).length; }, i);
+    ok(!hit, '刘海屏上棋盘不压按钮'); await p.waitForTimeout(1500); await shot(p, 'notch');
+  }
   ok(!errs.length, '无页面错误 ' + errs.join(' | ')); await br.close(); srv.close(); console.log(bad ? bad + ' 项失败' : '全部通过'); process.exit(bad ? 1 : 0);
 })();

@@ -14,4 +14,5 @@
 
 - 测试：`node tests/play.js [截图目录]`
 - 安装包：推送后由 `.github/workflows/light-garden.yml` 自动构建；签名密钥只放在仓库的 Secrets 里（`LG_KEYSTORE_BASE64`、`LG_STORE_PASSWORD`、`LG_KEY_ALIAS`、`LG_KEY_PASSWORD`）
+- 上架 iOS：Actions → “光の庭 iOS 上传” → Run workflow，需要 Secrets `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8`、`APPLE_TEAM_ID`
 - `mobile/capacitor.config.json` 里的应用编号首次提交商店后就不能再改
