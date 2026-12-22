@@ -30,6 +30,14 @@ jobs:
           LG_KEY_ALIAS: ${{ secrets.LG_KEY_ALIAS }}
           LG_KEY_PASSWORD: ${{ secrets.LG_KEY_PASSWORD }}
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug bundleRelease --no-daemon
+      - name: Check that the app contains the game
+        run: |
+          unzip -l android/app/build/outputs/apk/debug/app-debug.apk > /tmp/apk.txt
+          unzip -l android/app/build/outputs/bundle/release/app-release.aab > /tmp/aab.txt
+          for f in index.html style.css text.js fx.js engine.js levels.js game.js fonts/mincho-400.woff2 fonts/mincho-700.woff2 fonts/song.woff2; do
+            grep -q "assets/public/$f" /tmp/apk.txt && grep -q "assets/public/$f" /tmp/aab.txt || { echo "missing $f"; exit 1; }
+          done
+          unzip -p android/app/build/outputs/apk/debug/app-debug.apk assets/capacitor.plugins.json | grep -q Haptics
       - uses: actions/upload-artifact@v4
         with:
           name: android
