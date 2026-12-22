@@ -53,5 +53,18 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci && node build-web.js && npx cap sync ios
       - name: Build for the simulator (no signing)
-        run: cd ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
+        run: cd ios/App && xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -derivedDataPath "$RUNNER_TEMP/dd" -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
         shell: bash
+      - name: Run it in an iPhone simulator
+        shell: bash
+        run: |
+          app=$(find "$RUNNER_TEMP/dd/Build/Products" -name App.app -maxdepth 2 | head -1)
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b > /dev/null
+          xcrun simctl install "$id" "$app"; xcrun simctl launch "$id" com.koshokai.hikarinoniwa -AppleLanguages '(ja)' -AppleLocale ja_JP
+          sleep 25; xcrun simctl io "$id" screenshot "$RUNNER_TEMP/s.png"
+          xcrun simctl spawn "$id" launchctl list | grep -q com.koshokai.hikarinoniwa || { echo "::error::App 已退出"; exit 1; }
+          sips -Z 620 -s format jpeg -s formatOptions 45 "$RUNNER_TEMP/s.png" --out "$RUNNER_TEMP/s.jpg" > /dev/null
+          base64 -i "$RUNNER_TEMP/s.jpg" | tr -d '\n' | fold -w 3600 | awk '{printf "::notice title=shot%02d::%s\n", NR, $0}'
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-simulator-screenshot, path: "${{ runner.temp }}/s.png" }

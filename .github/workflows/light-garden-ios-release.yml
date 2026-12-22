@@ -1,0 +1,74 @@
+# 签名并上传到 App Store Connect。只能手动启动：Actions → "光の庭 iOS 上传" → Run workflow
+# 仓库 Secrets：ASC_KEY_ID、ASC_ISSUER_ID、ASC_KEY_P8（.p8 文件全文）、APPLE_TEAM_ID
+name: 光の庭 iOS 上传
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 上传到 App Store Connect（不勾就只试打包）
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency: light-garden-ios-release
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: light-garden/mobile
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Use the newest stable Xcode
+        run: |
+          app=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$app"
+          echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ') / iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+      - run: npm ci && node build-web.js && npx cap sync ios
+      # 先打不签名的包，签名放到导出时做：这样不会在你的账号里堆开发证书
+      - name: Archive
+        run: |
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}.${{ github.run_attempt }} > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E 'error:' "$RUNNER_TEMP/build.log" | sort -u | head -8 | while read -r l; do echo "::error::$l"; done; tail -60 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Check the archive
+        run: |
+          app="$RUNNER_TEMP/app.xcarchive/Products/Applications/App.app"; get() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Info.plist"; }
+          test "$(get CFBundleIdentifier)" = com.koshokai.hikarinoniwa
+          for f in index.html style.css text.js fx.js engine.js levels.js game.js fonts/mincho-400.woff2 fonts/mincho-700.woff2 fonts/song.woff2; do test -s "$app/public/$f" || { echo "::error::missing $f"; exit 1; }; done
+          for l in ja en zh-Hans; do test -s "$app/$l.lproj/InfoPlist.strings"; done
+          echo "::notice title=App::$(get CFBundleIdentifier) $(get CFBundleShortVersionString) ($(get CFBundleVersion))"
+      - name: Sign and upload
+        if: inputs.upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          ok=1; for n in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do [ -n "${!n}" ] || { echo "::error::仓库 Secrets 里缺少 $n"; ok=0; }; done; [ $ok = 1 ]
+          umask 077; key="$RUNNER_TEMP/asc.p8"; trap 'rm -f "$key"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$key"
+          openssl pkey -in "$key" -noout 2>/dev/null || { echo "::error::ASC_KEY_P8 不完整，要粘贴 .p8 文件的全部内容，包括 BEGIN 和 END 两行"; exit 1; }
+          plist="$RUNNER_TEMP/export.plist"
+          cat > "$plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>$APPLE_TEAM_ID</string>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          P
+          plutil -lint "$plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$RUNNER_TEMP/export.log" 2>&1 \
+            || { grep -iE 'error' "$RUNNER_TEMP/export.log" | sort -u | head -8 | while read -r l; do echo "::error::$l"; done; tail -60 "$RUNNER_TEMP/export.log"; exit 1; }
+          tail -5 "$RUNNER_TEMP/export.log"; echo "::notice title=完成::已上传，苹果处理好后会出现在 TestFlight"
